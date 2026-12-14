@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>UP 主数据看板</title>
+<script src="chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#f6f7f9; --surface:#fff; --ink:#1b1d22; --ink2:#5b6170; --ink3:#8a90a0; --line:#e6e8ee;
+  --accent:#2a6fdb; --accent-soft:#e8f0fc; --up:#1f8a4c; --down:#c2372f; --warn:#b26a00;
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#121417; --surface:#1b1e23; --ink:#e9ebef; --ink2:#a6acb8; --ink3:#767d8b; --line:#2b2f36;
+  --accent:#6aa0f0; --accent-soft:#1f2b3d; --up:#4cc27e; --down:#ef6b62; --warn:#e3a33b;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+.wrap{max-width:1240px;margin:0 auto;padding:24px 20px 60px}
+header{display:flex;align-items:center;gap:16px;margin-bottom:20px;flex-wrap:wrap}
+.avatar{width:56px;height:56px;border-radius:50%;background:var(--line);object-fit:cover}
+h1{font-size:20px;margin:0}
+.sub{color:var(--ink2);font-size:13px}
+.status{margin-left:auto;text-align:right;font-size:12px;color:var(--ink2)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.err{color:var(--warn);max-width:460px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px}
+.kpi .label{color:var(--ink2);font-size:13px}
+.kpi .val{font-size:26px;font-weight:650;letter-spacing:-.5px;margin:2px 0;font-variant-numeric:tabular-nums}
+.d{font-size:12px;font-variant-numeric:tabular-nums}
+.d.pos{color:var(--up)} .d.neg{color:var(--down)} .d.zero{color:var(--ink3)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+@media(max-width:860px){.grid2{grid-template-columns:1fr}}
+.card h2{font-size:15px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+.card h2 .hint{font-weight:400;color:var(--ink3);font-size:12px}
+.seg{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:transparent;color:var(--ink2);padding:3px 10px;font-size:12px;cursor:pointer}
+.seg button.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.chartbox{position:relative;height:240px}
+.toolbar{display:flex;gap:8px;align-items:center;margin-left:auto}
+input[type=search]{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:5px 10px;font-size:13px;width:200px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-size:12px;color:var(--ink2);font-weight:500;cursor:pointer;user-select:none;position:sticky;top:0;background:var(--surface)}
+th.on{color:var(--accent)}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+tbody tr{cursor:pointer} tbody tr:hover{background:var(--accent-soft)}
+.vt{display:flex;gap:10px;align-items:center;min-width:280px}
+.vt img:not([src]){visibility:visible}
+.vt img{width:88px;height:50px;border-radius:6px;object-fit:cover;background:var(--line);flex:none}
+.vt .t{font-weight:500;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.vt .m{color:var(--ink3);font-size:12px}
+td .d{display:block}
+.tablewrap{max-height:640px;overflow:auto}
+.dyn{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.dyn:last-child{border-bottom:0}
+.dyn img{width:72px;height:72px;border-radius:8px;object-fit:cover;background:var(--line);flex:none}
+.dyn .body{flex:1;min-width:0}
+.dyn .txt{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.dyn .meta{color:var(--ink3);font-size:12px;margin-top:4px;display:flex;gap:14px;flex-wrap:wrap}
+.badge{font-size:11px;border:1px solid var(--line);color:var(--ink2);border-radius:4px;padding:0 5px;margin-right:6px}
+.dynlist{max-height:640px;overflow:auto}
+.empty{color:var(--ink3);text-align:center;padding:30px}
+dialog{border:0;border-radius:14px;padding:0;width:min(760px,94vw);background:var(--surface);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.dlg-h{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.dlg-h a{color:var(--accent);font-size:13px}
+.dlg-h button{margin-left:auto;border:0;background:transparent;color:var(--ink2);font-size:20px;cursor:pointer}
+.dlg-b{padding:16px}
+.metric-pick{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img class="avatar" id="face" alt="" style="visibility:hidden" onload="this.style.visibility='visible'">
+    <div>
+      <h1 id="name">加载中…</h1>
+      <div class="sub" id="sign"></div>
+    </div>
+    <div class="status" id="status"></div>
+  </header>
+
+  <section class="kpis" id="kpis"></section>
+
+  <section class="grid2">
+    <div class="card">
+      <h2>粉丝数 <div class="seg" data-range></div></h2>
+      <div class="chartbox"><canvas id="cFans"></canvas></div>
+    </div>
+    <div class="card">
+      <h2>视频总播放 <span class="hint">已跟踪视频播放量之和</span><div class="seg" data-range></div></h2>
+      <div class="chartbox"><canvas id="cViews"></canvas></div>
+    </div>
+  </section>
+
+  <section class="card" style="margin-bottom:16px">
+    <h2>近 24 小时播放增长 Top 10</h2>
+    <div class="chartbox" style="height:300px"><canvas id="cTop"></canvas></div>
+  </section>
+
+  <section class="grid2" style="grid-template-columns:3fr 2fr">
+    <div class="card">
+      <h2>视频 <span class="hint" id="vcount"></span>
+        <div class="toolbar"><input type="search" id="q" placeholder="搜索标题"></div></h2>
+      <div class="tablewrap"><table>
+        <thead><tr id="vhead"></tr></thead>
+        <tbody id="vbody"></tbody>
+      </table></div>
+    </div>
+    <div class="card">
+      <h2>动态 <span class="hint" id="dcount"></span></h2>
+      <div class="dynlist" id="dyns"></div>
+    </div>
+  </section>
+</div>
+
+<dialog id="dlg">
+  <div class="dlg-h"><strong id="dlgTitle"></strong><a id="dlgLink" target="_blank" rel="noopener">在 B 站打开</a><button onclick="dlg.close()">×</button></div>
+  <div class="dlg-b">
+    <div class="metric-pick seg" id="mpick" style="margin-left:0;width:max-content"></div>
+    <div class="chartbox" style="height:300px"><canvas id="cVid"></canvas></div>
+  </div>
+</dialog>
+
+<script>
+const $ = s => document.querySelector(s);
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const fmt = n => n == null ? '—' : n >= 1e8 ? (n/1e8).toFixed(2)+'亿' : n >= 1e4 ? (n/1e4).toFixed(n>=1e6?0:1)+'万' : n.toLocaleString('zh-CN');
+const axf = n => n >= 1e8 ? +(n/1e8).toFixed(3)+'亿' : n >= 1e4 ? +(n/1e4).toFixed(2)+'万' : n.toLocaleString('zh-CN');
+const full = n => n == null ? '—' : n.toLocaleString('zh-CN');
+const dHtml = (d, prefix='24h ') => d == null ? '' :
+  `<span class="d ${d>0?'pos':d<0?'neg':'zero'}">${prefix}${d>0?'+':''}${fmt(d)}</span>`;
+const tstr = ts => ts ? new Date(ts*1000).toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}) : '—';
+const dstr = ts => ts ? new Date(ts*1000).toLocaleDateString('zh-CN') : '';
+const ago = ts => { const s = Date.now()/1000 - ts; return s<90?'刚刚':s<3600?Math.round(s/60)+' 分钟前':s<86400?Math.round(s/3600)+' 小时前':Math.round(s/86400)+' 天前'; };
+const esc = s => (s||'').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const img = u => u ? u.replace(/^http:/,'https:') + '@176w_100h_1c.webp' : '';
+
+let range = 168, charts = {}, videos = [], sortKey = 'created', sortDir = -1;
+const RANGES = [[24,'24小时'],[168,'7天'],[720,'30天'],[100000,'全部']];
+
+// ── 通用折线图 ──
+function lineChart(id, labels, data, label){
+  const accent = css('--accent'), grid = css('--line'), ink = css('--ink3');
+  const cfg = {
+    type:'line',
+    data:{labels, datasets:[{label, data, borderColor:accent, backgroundColor:accent+'22', fill:true,
+      borderWidth:2, pointRadius:0, pointHoverRadius:5, pointHitRadius:12, tension:.25}]},
+    options:{responsive:true, maintainAspectRatio:false, animation:false,
+      interaction:{mode:'index', intersect:false},
+      plugins:{legend:{display:false}, tooltip:{callbacks:{label:c=>' '+label+'：'+full(c.parsed.y)}}},
+      scales:{x:{grid:{display:false}, ticks:{color:ink, maxTicksLimit:7, maxRotation:0}},
+              y:{grid:{color:grid}, border:{display:false}, ticks:{color:ink, callback:axf}}}}
+  };
+  if (charts[id]) { charts[id].data = cfg.data; charts[id].update(); }
+  else charts[id] = new Chart(document.getElementById(id), cfg);
+}
+
+function renderRanges(){
+  document.querySelectorAll('[data-range]').forEach(el => {
+    el.innerHTML = RANGES.map(([h,t]) => `<button class="${h===range?'on':''}" data-h="${h}">${t}</button>`).join('');
+    el.onclick = e => { if (e.target.dataset.h){ range = +e.target.dataset.h; renderRanges(); loadHistory(); } };
+  });
+}
+
+async function j(url){ const r = await fetch(url + '?t=' + Date.now(), {cache:'no-store'}); if(!r.ok) throw new Error(url); return r.json(); }
+let ACC = [];  // [ts, fans, following, likes, archive_count, total_view, total_reply]
+const A = r => r && ({ts:r[0], fans:r[1], following:r[2], likes:r[3], archive_count:r[4], total_view:r[5], total_reply:r[6]});
+
+async function loadOverview(){
+  const m = await j('data/meta.json'); ACC = await j('data/account.json');
+  const p = m.profile || {}, a = A(ACC[ACC.length-1]) || {};
+  let b0 = null; for (const r of ACC) if (r[0] <= a.ts - 86400) b0 = r; const b = A(b0 || ACC[0]) || {};
+  const d = {}; for (const k in a) d[k] = (a[k]==null||b[k]==null) ? null : a[k]-b[k];
+  const o = {dynamic_count: null};
+  $('#name').textContent = p.name || ('UID ' + (m.mid||''));
+  $('#sign').innerHTML = (p.level ? `Lv${p.level} · ` : '') + esc(p.sign || '') +
+    (m.mid ? ` · <a href="https://space.bilibili.com/${m.mid}" target="_blank" rel="noopener" style="color:var(--accent)">空间主页</a>` : '');
+  if (p.face) $('#face').src = p.face.replace(/^http:/,'https:') + '@112w_112h_1c.webp';
+  document.title = (p.name || 'UP 主') + ' · 数据看板';
+  const errs = m.last_errors || [];
+  $('#status').innerHTML =
+    `<div><span class="dot" style="background:${errs.length?css('--warn'):css('--up')}"></span>` +
+    `上次抓取 ${m.last_run ? tstr(m.last_run)+'（'+ago(m.last_run)+'）' : '尚未开始'}</div>` +
+    `<div>每 ${m.interval_minutes||'?'} 分钟抓取一次 · 页面每 5 分钟自动刷新</div>` +
+    (errs.length ? `<div class="err">⚠ ${esc(errs.join('；'))}${m.last_ok?'<br>上次成功：'+tstr(m.last_ok):''}</div>` : '') +
+    (m.notes && m.notes.length ? `<div class="err" style="color:var(--ink3)">${esc(m.notes.join('；'))}</div>` : '') +
+    (!m.last_run ? '<div class="err">还没有数据：到 GitHub 的 Actions 页面手动运行一次抓取</div>' : '');
+  const tiles = [
+    ['粉丝', a.fans, d.fans], ['视频总播放', a.total_view, d.total_view], ['获赞', a.likes, d.likes],
+    ['视频数', a.archive_count, d.archive_count], ['评论（视频）', a.total_reply, d.total_reply],
+    ['跟踪的视频', null, null],
+  ];
+  $('#kpis').innerHTML = tiles.map(([l,v,dd]) =>
+    `<div class="card kpi"><div class="label">${l}</div><div class="val" title="${full(v)}">${fmt(v)}</div>${dHtml(dd) || '<span class="d zero">&nbsp;</span>'}</div>`).join('');
+}
+
+async function loadHistory(){
+  if (!ACC.length) ACC = await j('data/account.json');
+  const cut = Date.now()/1000 - range*3600; const h = ACC.filter(r => r[0] >= cut).map(A);
+  const labels = h.map(r => tstr(r.ts));
+  lineChart('cFans', labels, h.map(r => r.fans), '粉丝');
+  lineChart('cViews', labels, h.map(r => r.total_view), '总播放');
+}
+
+const COLS = [
+  ['title','视频'], ['created','发布'], ['view','播放'], ['d24.view','24h播放'], ['likes','点赞'],
+  ['coin','投币'], ['favorite','收藏'], ['reply','评论'], ['danmaku','弹幕'], ['share','分享'],
+];
+const get = (o,k) => k.split('.').reduce((x,y) => x==null?null:x[y], o);
+
+function renderVideos(){
+  $('#vhead').innerHTML = COLS.map(([k,t]) =>
+    `<th data-k="${k}" class="${k===sortKey?'on':''}">${t}${k===sortKey?(sortDir<0?' ↓':' ↑'):''}</th>`).join('');
+  const q = $('#q').value.trim().toLowerCase();
+  const list = videos.filter(v => !q || v.title.toLowerCase().includes(q)).sort((a,b) => {
+    let x = get(a,sortKey), y = get(b,sortKey);
+    if (typeof x === 'string') return sortDir * x.localeCompare(y);
+    return sortDir * ((x ?? -Infinity) - (y ?? -Infinity));
+  });
+  $('#vcount').textContent = `共 ${videos.length} 个 · 点表头排序 · 点一行看趋势`;
+  $('#vbody').innerHTML = list.length ? list.map(v => `<tr data-b="${v.bvid}">
+    <td><div class="vt">${v.pic ? `<img loading="lazy" src="${img(v.pic)}" alt="">` : '<img alt="">'}<div><div class="t">${esc(v.title)}</div><div class="m">${v.length||''}</div></div></div></td>
+    <td>${dstr(v.created)}</td>
+    <td>${fmt(v.view)}</td>
+    <td>${dHtml(v.d24.view,'') || '—'}</td>
+    <td>${fmt(v.likes)}${dHtml(v.d24.likes,'')}</td>
+    <td>${fmt(v.coin)}</td><td>${fmt(v.favorite)}</td>
+    <td>${fmt(v.reply)}${dHtml(v.d24.reply,'')}</td><td>${fmt(v.danmaku)}</td><td>${fmt(v.share)}</td>
+  </tr>`).join('') : `<tr><td colspan="10" class="empty">还没有视频数据，等第一次抓取完成</td></tr>`;
+}
+$('#vhead').onclick = e => { const k = e.target.closest('th')?.dataset.k; if(!k) return;
+  if (k === sortKey) sortDir = -sortDir; else { sortKey = k; sortDir = -1; } renderVideos(); };
+$('#q').oninput = renderVideos;
+$('#vbody').onclick = e => { const b = e.target.closest('tr')?.dataset.b; if (b) openVideo(b); };
+
+async function loadVideos(){
+  const vo = await j('data/videos.json');
+  videos = Object.values(vo).map(v => ({...v, d24: v.d24 || {}}));
+  const tile = [...document.querySelectorAll('.kpi')].find(e => e.textContent.includes('跟踪的视频'));
+  if (tile) tile.querySelector('.val').textContent = videos.length;
+  renderVideos();
+  const top = videos.filter(v => v.d24.view > 0).sort((a,b) => b.d24.view - a.d24.view).slice(0,10);
+  const accent = css('--accent'), ink = css('--ink3'), grid = css('--line');
+  const data = {labels: top.map(v => v.title.length > 22 ? v.title.slice(0,22)+'…' : v.title),
+    datasets:[{data: top.map(v => v.d24.view), backgroundColor:accent, borderRadius:4, borderSkipped:'start', barThickness:16}]};
+  if (charts.top){ charts.top.data = data; charts.top.update(); return; }
+  charts.top = new Chart($('#cTop'), {type:'bar', data,
+    options:{indexAxis:'y', responsive:true, maintainAspectRatio:false, animation:false,
+      onClick:(e,els) => { if(els.length){ const v = videos.filter(v => v.d24.view > 0).sort((a,b) => b.d24.view - a.d24.view)[els[0].index]; v && openVideo(v.bvid); } },
+      plugins:{legend:{display:false}, tooltip:{callbacks:{title:c => top[c[0].dataIndex]?.title, label:c => ' 24h 播放 +' + full(c.parsed.x)}}},
+      scales:{x:{grid:{color:grid}, border:{display:false}, ticks:{color:ink, callback:axf}},
+              y:{grid:{display:false}, ticks:{color:css('--ink2')}}}}});
+}
+
+const TYPE = {DYNAMIC_TYPE_AV:'视频', DYNAMIC_TYPE_DRAW:'图文', DYNAMIC_TYPE_WORD:'文字', DYNAMIC_TYPE_FORWARD:'转发',
+  DYNAMIC_TYPE_ARTICLE:'专栏', DYNAMIC_TYPE_LIVE_RCMD:'直播', DYNAMIC_TYPE_MUSIC:'音频'};
+async function loadDynamics(){
+  const dsO = await j('data/dynamics.json');
+  const ds = Object.values(dsO).map(d => ({...d, d24: d.d24 || {}})).sort((a,b) => (b.pub_ts||0) - (a.pub_ts||0));
+  $('#dcount').textContent = `共 ${ds.length} 条`;
+  $('#dyns').innerHTML = ds.length ? ds.map(d => `<div class="dyn">
+    ${d.pic ? `<img loading="lazy" src="${img(d.pic).replace('176w_100h','144w_144h')}" alt="">` : ''}
+    <div class="body">
+      <div class="txt"><span class="badge">${TYPE[d.type] || '动态'}</span>${d.title ? '<b>'+esc(d.title)+'</b> ' : ''}${esc(d.text)}</div>
+      <div class="meta">
+        <a href="https://t.bilibili.com/${d.id}" target="_blank" rel="noopener" style="color:var(--ink3)">${tstr(d.pub_ts)}</a>
+        <span>赞 ${fmt(d.likes)} ${dHtml(d.d24.likes,'')}</span>
+        <span>评 ${fmt(d.comment)} ${dHtml(d.d24.comment,'')}</span>
+        <span>转 ${fmt(d.forward)} ${dHtml(d.d24.forward,'')}</span>
+      </div>
+    </div></div>`).join('') : '<div class="empty">还没有动态数据</div>';
+}
+
+// ── 单个视频详情 ──
+const VM = [['view','播放'],['likes','点赞'],['coin','投币'],['favorite','收藏'],['reply','评论'],['danmaku','弹幕'],['share','分享']];
+let vidHist = [], vidMetric = 'view', VH = null;
+async function openVideo(bvid){
+  const v = videos.find(x => x.bvid === bvid);
+  $('#dlgTitle').textContent = v ? v.title : bvid;
+  $('#dlgLink').href = 'https://www.bilibili.com/video/' + bvid;
+  if (!VH) VH = await j('data/video_history.json');
+  vidHist = (VH[bvid] || []).map(r => ({ts:r[0], view:r[1], danmaku:r[2], reply:r[3], likes:r[4], coin:r[5], favorite:r[6], share:r[7]}));
+  vidMetric = 'view';
+  renderVid(); dlg.showModal();
+}
+function renderVid(){
+  $('#mpick').innerHTML = VM.filter(([k]) => vidHist.some(r => r[k] != null))
+    .map(([k,t]) => `<button class="${k===vidMetric?'on':''}" data-m="${k}">${t}</button>`).join('');
+  const rows = vidHist.filter(r => r[vidMetric] != null);
+  lineChart('cVid', rows.map(r => tstr(r.ts)), rows.map(r => r[vidMetric]), VM.find(x => x[0]===vidMetric)[1]);
+}
+$('#mpick').onclick = e => { if (e.target.dataset.m){ vidMetric = e.target.dataset.m; renderVid(); } };
+
+async function refresh(){
+  VH = null;
+  try { await loadOverview(); await Promise.all([loadHistory(), loadVideos(), loadDynamics()]); }
+  catch(e){ console.error(e); $('#status').innerHTML = '<span class="err">⚠ 还没有数据，或读取数据失败。请到 GitHub 的 Actions 页面手动运行一次抓取</span>'; }
+}
+renderRanges(); refresh(); setInterval(refresh, 300000);
+</script>
+</body>
+</html>
